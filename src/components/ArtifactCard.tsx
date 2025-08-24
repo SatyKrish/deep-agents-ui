@@ -9,6 +9,7 @@ import {
   CardFooter,
 } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import {
   Table,
   TableBody,
@@ -17,7 +18,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Line, LineChart, ResponsiveContainer, Tooltip as RTooltip, XAxis, YAxis } from "recharts";
 import type { Artifact } from "@/lib/artifacts";
 
 type Props = {
@@ -84,7 +85,7 @@ function ChartPreview({ data }: { data: unknown }) {
         <LineChart data={rows} margin={{ top: 8, right: 12, left: 0, bottom: 8 }}>
           <XAxis dataKey="x" hide />
           <YAxis hide />
-          <Tooltip contentStyle={{ fontSize: 12 }} labelStyle={{ fontSize: 12 }} />
+          <RTooltip wrapperStyle={{ fontSize: 12 }} labelStyle={{ fontSize: 12 }} />
           <Line type="monotone" dataKey="y" stroke="hsl(var(--primary))" dot={false} strokeWidth={2} />
         </LineChart>
       </ResponsiveContainer>
@@ -158,7 +159,40 @@ function CodePreview({ language, text }: { language?: string; text?: string }) {
 }
 
 export const ArtifactCard = React.memo(function ArtifactCard({ a, onExpand }: Props) {
-  // Internal error guard so bad payloads don't crash the page
+  class InternalErrorBoundary extends React.Component<{ children: React.ReactNode }, { hasError: boolean }> {
+    constructor(props: { children: React.ReactNode }) {
+      super(props);
+      this.state = { hasError: false };
+    }
+    static getDerivedStateFromError() {
+      return { hasError: true };
+    }
+    componentDidCatch() {}
+    render() {
+      if (this.state.hasError) {
+        return (
+          <div className="text-sm text-destructive" role="alert" aria-live="polite">
+            Failed to render preview.
+          </div>
+        );
+      }
+      return this.props.children as React.ReactElement;
+    }
+  }
+
+  // Telemetry: start
+  try {
+    const size = (() => {
+      try {
+        return (a.inline?.data && Array.isArray(a.inline.data) ? a.inline.data.length : 0) ||
+          JSON.stringify(a.inline ?? a.ref ?? {}).length;
+      } catch {
+        return 0;
+      }
+    })();
+    console.info("artifact.render.start", { type: a.type, size });
+  } catch {}
+
   let body: React.ReactNode = null;
   try {
     if (a.type === "chart.vegaLite") {
@@ -180,6 +214,11 @@ export const ArtifactCard = React.memo(function ArtifactCard({ a, onExpand }: Pr
     );
   }
 
+  // Telemetry: end
+  try {
+    console.info("artifact.render.end", { type: a.type });
+  } catch {}
+
   return (
     <Card className="w-full">
       {a.title ? (
@@ -189,11 +228,20 @@ export const ArtifactCard = React.memo(function ArtifactCard({ a, onExpand }: Pr
           </CardTitle>
         </CardHeader>
       ) : null}
-      <CardContent className="pt-3">{body}</CardContent>
+      <CardContent className="pt-3">
+        <InternalErrorBoundary>
+          {body}
+        </InternalErrorBoundary>
+      </CardContent>
       <CardFooter className="pt-2">
-        <Button size="sm" variant="outline" aria-label="Expand artifact" onClick={() => onExpand(a)}>
-          Expand
-        </Button>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button size="sm" variant="outline" aria-label="Expand artifact" onClick={() => onExpand(a)}>
+              Expand
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>Expand artifact</TooltipContent>
+        </Tooltip>
       </CardFooter>
     </Card>
   );

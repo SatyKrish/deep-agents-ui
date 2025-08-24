@@ -1,10 +1,11 @@
 "use client";
 
-import React, { useMemo } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Button } from "@/components/ui/button";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { Artifact } from "@/lib/artifacts";
 import { Line, LineChart, ResponsiveContainer, Tooltip as RTooltip, XAxis, YAxis } from "recharts";
 
@@ -109,17 +110,106 @@ function JsonBlock({ value }: { value: unknown }) {
   );
 }
 
+type WindowedTableProps = {
+  rows: Array<Record<string, unknown>>;
+  cols: string[];
+  height: number | string;
+  rowHeight: number;
+};
+
+function WindowedTable({ rows, cols, height, rowHeight }: WindowedTableProps) {
+  const [scrollTop, setScrollTop] = useState(0);
+  const total = rows.length;
+  const numericHeight = typeof height === "number" ? height : 500;
+  const containerStyle = {
+    height: typeof height === "number" ? `${height}px` : height,
+  } as React.CSSProperties;
+  const visibleCount = Math.max(1, Math.ceil(numericHeight / rowHeight) + 10);
+  const start = Math.max(0, Math.floor(scrollTop / rowHeight));
+  const end = Math.min(total, start + visibleCount);
+  const topSpacer = start * rowHeight;
+  const bottomSpacer = (total - end) * rowHeight;
+
+  return (
+    <div
+      className="w-full overflow-auto rounded border"
+      style={containerStyle}
+      onScroll={(e) => setScrollTop((e.currentTarget as HTMLDivElement).scrollTop)}
+      role="region"
+      aria-label="Table data"
+    >
+      <table className="w-full text-sm">
+        <thead className="sticky top-0 bg-background">
+          <tr>
+            {cols.map((c) => (
+              <th key={c} className="border-b p-2 text-left font-medium">
+                {c}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {topSpacer > 0 && (
+            <tr style={{ height: topSpacer }} aria-hidden>
+              <td colSpan={cols.length} />
+            </tr>
+          )}
+          {rows.slice(start, end).map((r, idx) => (
+            <tr key={`${start + idx}`} style={{ height: rowHeight }} className="odd:bg-muted/20">
+              {cols.map((c) => (
+                <td key={c} className="max-w-[20rem] truncate p-2">
+                  {formatCell(r[c])}
+                </td>
+              ))}
+            </tr>
+          ))}
+          {bottomSpacer > 0 && (
+            <tr style={{ height: bottomSpacer }} aria-hidden>
+              <td colSpan={cols.length} />
+            </tr>
+          )}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 export function ArtifactDrawer({ open, onOpenChange, artifact }: Props) {
   const a = artifact ?? null;
+  const [useWindowing, setUseWindowing] = useState(false);
+
+  // Close on ESC explicitly (Radix handles it, but we add a guard for robustness)
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && open) onOpenChange(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open, onOpenChange]);
 
   // Internal error guard for tab contents
   const renderPreview = () => {
     try {
-      if (!a) return <div className="text-sm text-muted-foreground">No artifact selected.</div>;
-      if (a.type === "chart.vegaLite") {
+      // Telemetry start
+      try {
+        const size = (() => {
+          if (!a) return 0;
+          try {
+            return (a.inline?.data && Array.isArray(a.inline.data) ? a.inline.data.length : 0) ||
+              JSON.stringify(a.inline ?? a.ref ?? {}).length;
+          } catch { return 0; }
+        })();
+        console.info("artifact.render.start", { type: a?.type, size });
+      } catch {}
+
+      let out: React.ReactNode = null;
+
+      if (!a) {
+        out = <div className="text-sm text-muted-foreground">No artifact selected.</div>;
+      } else if (a.type === "chart.vegaLite") {
         const data = a.inline?.data ?? [];
         const rows = buildChartData(data);
-        return (
+        out = (
           <div className="h-[320px] w-full" role="img" aria-label="Artifact chart preview">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={rows} margin={{ top: 8, right: 12, left: 0, bottom: 8 }}>
@@ -131,8 +221,7 @@ export function ArtifactDrawer({ open, onOpenChange, artifact }: Props) {
             </ResponsiveContainer>
           </div>
         );
-      }
-      if (a.type === "table.json") {
+      } else if (a.type === "table.json") {
         const rowsUnknown = coerceArray(a.inline?.data ?? []);
         const rows: Record<string, unknown>[] = rowsUnknown.map((r) =>
           isRecord(r) ? (r as Record<string, unknown>) : Array.isArray(r)
@@ -145,48 +234,52 @@ export function ArtifactDrawer({ open, onOpenChange, artifact }: Props) {
             return set;
           }, new Set<string>()),
         );
-
         const pageSize = 200;
         const pages = Math.ceil(rows.length / pageSize);
-
-        return (
+        // decide whether to window
+        const shouldWindow = rows.length > 2000;
+        if (useWindowing !== shouldWindow) setUseWindowing(shouldWindow);
+        out = (
           <div className="flex h-[70vh] min-h-[360px] w-full flex-col">
             <div className="mb-2 text-xs text-muted-foreground">
               {rows.length.toLocaleString()} rows, {cols.length} columns
             </div>
-            <ScrollArea className="h-full w-full rounded border">
-              <table className="w-full text-sm">
-                <thead className="sticky top-0 bg-background">
-                  <tr>
-                    {cols.map((c) => (
-                      <th key={c} className="border-b p-2 text-left font-medium">
-                        {c}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {Array.from({ length: pages }).map((_, p) =>
-                    rows
-                      .slice(p * pageSize, (p + 1) * pageSize)
-                      .map((r, idx) => (
-                        <tr key={`${p}-${idx}`} className="odd:bg-muted/20">
-                          {cols.map((c) => (
-                            <td key={c} className="max-w-[20rem] truncate p-2">
-                              {formatCell(r[c])}
-                            </td>
-                          ))}
-                        </tr>
-                      )),
-                  )}
-                </tbody>
-              </table>
-            </ScrollArea>
+            {shouldWindow ? (
+              <WindowedTable rows={rows} cols={cols} height={"calc(70vh - 2rem)"} rowHeight={32} />
+            ) : (
+              <ScrollArea className="h-full w-full rounded border">
+                <table className="w-full text-sm">
+                  <thead className="sticky top-0 bg-background">
+                    <tr>
+                      {cols.map((c) => (
+                        <th key={c} className="border-b p-2 text-left font-medium">
+                          {c}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {Array.from({ length: pages }).map((_, p) =>
+                      rows
+                        .slice(p * pageSize, (p + 1) * pageSize)
+                        .map((r, idx) => (
+                          <tr key={`${p}-${idx}`} className="odd:bg-muted/20">
+                            {cols.map((c) => (
+                              <td key={c} className="max-w-[20rem] truncate p-2">
+                                {formatCell(r[c])}
+                              </td>
+                            ))}
+                          </tr>
+                        )),
+                    )}
+                  </tbody>
+                </table>
+              </ScrollArea>
+            )}
           </div>
         );
-      }
-      if (a.type === "code") {
-        return (
+      } else if (a.type === "code") {
+        out = (
           <div className="flex h-[70vh] min-h-[360px] w-full flex-col">
             {a.inline?.language ? (
               <div className="mb-2 text-xs text-muted-foreground">{a.inline.language}</div>
@@ -198,14 +291,20 @@ export function ArtifactDrawer({ open, onOpenChange, artifact }: Props) {
             </ScrollArea>
           </div>
         );
+      } else {
+        out = <div className="text-sm text-muted-foreground">Unsupported artifact type</div>;
       }
-      return <div className="text-sm text-muted-foreground">Unsupported artifact type</div>;
+
+      try { console.info("artifact.render.end", { type: a?.type }); } catch {}
+      return out;
     } catch {
-      return (
+  const out = (
         <div className="text-sm text-destructive" role="alert" aria-live="polite">
           Failed to render preview.
         </div>
       );
+  try { console.info("artifact.render.end", { type: a?.type, error: true }); } catch {}
+  return out;
     }
   };
 
@@ -295,9 +394,14 @@ export function ArtifactDrawer({ open, onOpenChange, artifact }: Props) {
               </TabsContent>
               <TabsContent value="download" className="h-full">
                 <div className="p-2">
-                  <Button disabled size="sm" aria-disabled>
-                    Download (enable Blob later)
-                  </Button>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Button disabled size="sm" aria-disabled>
+                        Download (enable Blob later)
+                      </Button>
+                    </TooltipTrigger>
+                    <TooltipContent>Download will be enabled when Blob is added</TooltipContent>
+                  </Tooltip>
                 </div>
               </TabsContent>
             </div>
