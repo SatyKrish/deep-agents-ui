@@ -9,6 +9,8 @@ import type { SubAgent, ToolCall } from "../../types/types";
 import styles from "./ChatMessage.module.scss";
 import { Message } from "@langchain/langgraph-sdk";
 import { extractStringFromMessageContent } from "../../utils/utils";
+import { extractArtifactsFromMessage, type Artifact, artifactId } from "@/lib/artifacts";
+import { ArtifactCard } from "@/components/ArtifactCard";
 
 interface ChatMessageProps {
   message: Message;
@@ -16,10 +18,11 @@ interface ChatMessageProps {
   showAvatar: boolean;
   onSelectSubAgent: (subAgent: SubAgent) => void;
   selectedSubAgent: SubAgent | null;
+  onArtifactExpand?: (a: Artifact) => void;
 }
 
 export const ChatMessage = React.memo<ChatMessageProps>(
-  ({ message, toolCalls, showAvatar, onSelectSubAgent, selectedSubAgent }) => {
+  ({ message, toolCalls, showAvatar, onSelectSubAgent, selectedSubAgent, onArtifactExpand }) => {
     const isUser = message.type === "human";
     const messageContent = extractStringFromMessageContent(message);
     const hasContent = messageContent && messageContent.trim() !== "";
@@ -64,6 +67,11 @@ export const ChatMessage = React.memo<ChatMessageProps>(
       }
     }, [selectedSubAgent, onSelectSubAgent, subAgentsString]);
 
+    const artifacts = useMemo(() => {
+      if (isUser) return [] as Artifact[];
+      return extractArtifactsFromMessage(message);
+    }, [isUser, message]);
+
     return (
       <div
         className={`${styles.message} ${isUser ? styles.user : styles.assistant}`}
@@ -94,6 +102,13 @@ export const ChatMessage = React.memo<ChatMessageProps>(
                 if (toolCall.name === "task") return null;
                 return <ToolCallBox key={toolCall.id} toolCall={toolCall} />;
               })}
+            </div>
+          )}
+          {!isUser && artifacts.length > 0 && (
+            <div className="mt-2 flex flex-col gap-2">
+              {artifacts.map((a) => (
+                <ArtifactCard key={artifactId(a)} a={a} onExpand={(aa) => onArtifactExpand?.(aa)} />
+              ))}
             </div>
           )}
           {!isUser && subAgents.length > 0 && (

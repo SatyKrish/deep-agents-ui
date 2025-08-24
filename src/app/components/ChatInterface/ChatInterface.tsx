@@ -14,6 +14,8 @@ import { Send, Bot, LoaderCircle, SquarePen, History, X } from "lucide-react";
 import { ChatMessage } from "../ChatMessage/ChatMessage";
 import { ThreadHistorySidebar } from "../ThreadHistorySidebar/ThreadHistorySidebar";
 import type { SubAgent, TodoItem, ToolCall } from "../../types/types";
+import type { Artifact } from "@/lib/artifacts";
+import { extractArtifactsFromMessage, artifactId } from "@/lib/artifacts";
 import { useChat } from "../../hooks/useChat";
 import styles from "./ChatInterface.module.scss";
 import { Message } from "@langchain/langgraph-sdk";
@@ -30,6 +32,7 @@ interface ChatInterfaceProps {
   onFilesUpdate: (files: Record<string, string>) => void;
   onNewThread: () => void;
   isLoadingThreadState: boolean;
+  onArtifactExpand?: (a: Artifact) => void;
 }
 
 export const ChatInterface = React.memo<ChatInterfaceProps>(
@@ -42,6 +45,7 @@ export const ChatInterface = React.memo<ChatInterfaceProps>(
     onFilesUpdate,
     onNewThread,
     isLoadingThreadState,
+    onArtifactExpand,
   }) => {
     const [input, setInput] = useState("");
     const [isThreadHistoryOpen, setIsThreadHistoryOpen] = useState(false);
@@ -91,6 +95,26 @@ export const ChatInterface = React.memo<ChatInterfaceProps>(
     }, []);
 
     const hasMessages = messages.length > 0;
+
+    // Deep-link support: open artifact from ?artifact=<id> when messages are available.
+    useEffect(() => {
+      if (!onArtifactExpand) return;
+      if (!messages || messages.length === 0) return;
+      const params = new URLSearchParams(window.location.search);
+      const target = params.get("artifact");
+      if (!target) return;
+
+      // search all messages for matching artifact id
+      for (const m of messages) {
+        const arts = extractArtifactsFromMessage(m);
+        for (const a of arts) {
+          if (artifactId(a) === target) {
+            onArtifactExpand(a);
+            return;
+          }
+        }
+      }
+    }, [messages, onArtifactExpand]);
 
     const processedMessages = useMemo(() => {
       /* 
@@ -230,6 +254,7 @@ export const ChatInterface = React.memo<ChatInterfaceProps>(
                   showAvatar={data.showAvatar}
                   onSelectSubAgent={onSelectSubAgent}
                   selectedSubAgent={selectedSubAgent}
+                  onArtifactExpand={onArtifactExpand}
                 />
               ))}
               {isLoading && (

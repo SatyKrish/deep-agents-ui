@@ -165,3 +165,43 @@ export function extractArtifactsFromMessage(message: Message): Artifact[] {
 export function extractArtifacts(messages: Message[]): Artifact[] {
   return messages.flatMap((m) => extractArtifactsFromMessage(m));
 }
+
+// Create a stable string for hashing by sorting object keys recursively.
+function stableStringify(value: unknown): string {
+  const seen = new WeakSet<object>();
+  const helper = (v: unknown): any => {
+    if (v === null || typeof v !== "object") return v;
+    if (seen.has(v as object)) return "[Circular]";
+    seen.add(v as object);
+    if (Array.isArray(v)) return v.map((x) => helper(x));
+    const obj = v as Record<string, unknown>;
+    return Object.keys(obj)
+      .sort()
+      .reduce<Record<string, unknown>>((acc, k) => {
+        acc[k] = helper(obj[k]);
+        return acc;
+      }, {});
+  };
+  try {
+    return JSON.stringify(helper(value));
+  } catch {
+    try {
+      return JSON.stringify(value);
+    } catch {
+      return String(value);
+    }
+  }
+}
+
+/** Deterministic id for an artifact to support deep-linking. */
+export function artifactId(a: Artifact): string {
+  const payload = { type: a.type, title: a.title, inline: a.inline, ref: a.ref, limits: a.limits };
+  const str = stableStringify(payload);
+  // djb2 hash
+  let hash = 5381;
+  for (let i = 0; i < str.length; i++) {
+    hash = (hash * 33) ^ str.charCodeAt(i);
+  }
+  // make positive and base36
+  return `art_${(hash >>> 0).toString(36)}`;
+}

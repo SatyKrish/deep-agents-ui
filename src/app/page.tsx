@@ -9,6 +9,9 @@ import { FileViewDialog } from "./components/FileViewDialog/FileViewDialog";
 import { createClient } from "@/lib/client";
 import { useAuthContext } from "@/providers/Auth";
 import type { SubAgent, FileItem, TodoItem } from "./types/types";
+import type { Artifact } from "@/lib/artifacts";
+import { extractArtifactsFromMessage } from "@/lib/artifacts";
+import { ArtifactDrawer } from "@/components/ArtifactDrawer";
 import styles from "./page.module.scss";
 
 export default function HomePage() {
@@ -22,6 +25,7 @@ export default function HomePage() {
   const [files, setFiles] = useState<Record<string, string>>({});
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [isLoadingThreadState, setIsLoadingThreadState] = useState(false);
+  const [selectedArtifact, setSelectedArtifact] = useState<Artifact | null>(null);
 
   const toggleSidebar = useCallback(() => {
     setSidebarCollapsed((prev) => !prev);
@@ -65,7 +69,34 @@ export default function HomePage() {
     setSelectedSubAgent(null);
     setTodos([]);
     setFiles({});
+    setSelectedArtifact(null);
   }, [setThreadId]);
+
+  // Deep-link: open artifact by id from ?artifact=<id>
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get("artifact");
+    if (!id) return;
+    // Scan current messages via the stream from ChatInterface? We don't have messages here.
+    // As a minimal approach, reopen drawer when selectedArtifact already matches the id.
+    // The actual selection will be updated when user expands from a card; we also sync URL below.
+    if (selectedArtifact && (selectedArtifact as unknown as { id?: string }).id === id) {
+      // ensure drawer remains open
+      setSelectedArtifact(selectedArtifact);
+    }
+  }, [selectedArtifact]);
+
+  // Sync URL on open/close
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    const currentId = (selectedArtifact as unknown as { id?: string })?.id;
+    if (selectedArtifact && currentId) {
+      url.searchParams.set("artifact", currentId);
+      window.history.replaceState({}, "", url);
+    } else {
+      url.searchParams.delete("artifact");
+      window.history.replaceState({}, "", url);
+    }
+  }, [selectedArtifact]);
 
   return (
     <div className={styles.container}>
@@ -86,6 +117,7 @@ export default function HomePage() {
           onFilesUpdate={setFiles}
           onNewThread={handleNewThread}
           isLoadingThreadState={isLoadingThreadState}
+          onArtifactExpand={setSelectedArtifact}
         />
         {selectedSubAgent && (
           <SubAgentPanel
@@ -94,6 +126,13 @@ export default function HomePage() {
           />
         )}
       </div>
+      <ArtifactDrawer
+        open={!!selectedArtifact}
+        onOpenChange={(o) => {
+          if (!o) setSelectedArtifact(null);
+        }}
+        artifact={selectedArtifact}
+      />
       {selectedFile && (
         <FileViewDialog
           file={selectedFile}
