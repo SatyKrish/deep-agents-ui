@@ -28,6 +28,18 @@
   --input: #e5e7eb;
   --ring: #1c3c3c;
   --destructive: #ef4444;
+
+  /* shadcn/ui additional tokens (light) */
+  --popover: #f9f9f9;
+  --popover-foreground: #111827;
+  --card: #f9f9f9;
+  --card-foreground: #111827;
+  --secondary: #e5e7eb;
+  --secondary-foreground: #111827;
+  --accent: #e5e7eb;
+  --accent-foreground: #111827;
+  --border: #e5e7eb;
+  --radius: 0.5rem;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -60,6 +72,57 @@
     --ring: #2dd4bf;
     --destructive: #f87171;
   }
+}
+
+/* Class-based dark mode for shadcn/ui */
+.dark {
+  /* App-specific color variables */
+  --color-primary: #2dd4bf;
+  --color-user-message: #0ea5e9;
+  --color-avatar-bg: #4c1d95;
+  --color-secondary: #2dd4bf;
+  --color-success: #34d399;
+  --color-warning: #fbbf24;
+  --color-error: #f87171;
+  --color-background: #0f0f0f;
+  --color-subagent-hover: #6d28d9;
+  --color-surface: #1a1a1a;
+  --color-border: #2d2d2d;
+  --color-border-light: #232323;
+  --color-text-primary: #f3f4f6;
+  --color-text-secondary: #9ca3af;
+  --color-text-tertiary: #6b7280;
+
+  /* Tailwind/shadcn component variables (dark) */
+  --background: #0f0f0f;
+  --foreground: #f3f4f6;
+
+  --muted: #232323;
+  --muted-foreground: #9ca3af;
+
+  --popover: #0f0f0f;
+  --popover-foreground: #f3f4f6;
+
+  --card: #0f0f0f;
+  --card-foreground: #f3f4f6;
+
+  --primary: #2dd4bf;
+  --primary-foreground: #0f0f0f;
+
+  --secondary: #1f2937;
+  --secondary-foreground: #f3f4f6;
+
+  --accent: #1f2937;
+  --accent-foreground: #f3f4f6;
+
+  --destructive: #f87171;
+  --destructive-foreground: #0f0f0f;
+
+  --border: #2d2d2d;
+  --input: #2d2d2d;
+  --ring: #2dd4bf;
+
+  --radius: 0.5rem;
 }
 
 @theme inline {

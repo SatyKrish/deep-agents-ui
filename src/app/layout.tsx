@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import { Inter } from "next/font/google";
 import { AuthProvider } from "@/providers/Auth";
 import { NuqsAdapter } from "nuqs/adapters/next/app";
-import { Toaster } from "sonner";
+import { Toaster } from "@/components/ui/sonner";
+import { TooltipProvider } from "@/components/ui/tooltip";
 import "./globals.css";
 
 const inter = Inter({ subsets: ["latin"] });
@@ -21,8 +22,10 @@ export default function RootLayout({
     <html lang="en">
       <body className={inter.className}>
         <AuthProvider>
-          <NuqsAdapter>{children}</NuqsAdapter>
-          <Toaster position="top-right" />
+          <TooltipProvider delayDuration={0}>
+            <NuqsAdapter>{children}</NuqsAdapter>
+            <Toaster position="top-right" />
+          </TooltipProvider>
         </AuthProvider>
       </body>
     </html>
