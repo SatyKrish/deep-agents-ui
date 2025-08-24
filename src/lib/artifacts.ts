@@ -169,7 +169,7 @@ export function extractArtifacts(messages: Message[]): Artifact[] {
 // Create a stable string for hashing by sorting object keys recursively.
 function stableStringify(value: unknown): string {
   const seen = new WeakSet<object>();
-  const helper = (v: unknown): any => {
+  const helper = (v: unknown): unknown => {
     if (v === null || typeof v !== "object") return v;
     if (seen.has(v as object)) return "[Circular]";
     seen.add(v as object);

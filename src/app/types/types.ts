@@ -1,7 +1,7 @@
 export interface ToolCall {
   id: string;
   name: string;
-  args: any;
+  args: unknown;
   result?: string;
   status: "pending" | "completed" | "error";
 }
@@ -10,8 +10,8 @@ export interface SubAgent {
   id: string;
   name: string;
   subAgentName: string;
-  input: any;
-  output?: any;
+  input: unknown;
+  output?: unknown;
   status: "pending" | "active" | "completed" | "error";
 }
 

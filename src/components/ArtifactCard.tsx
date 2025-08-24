@@ -206,7 +206,7 @@ export const ArtifactCard = React.memo(function ArtifactCard({ a, onExpand }: Pr
     } else {
       body = <div className="text-sm text-muted-foreground">Unsupported artifact type</div>;
     }
-  } catch (err) {
+  } catch {
     body = (
       <div className="text-sm text-destructive" role="alert" aria-live="polite">
         Failed to render preview.

@@ -10,7 +10,7 @@ import React, {
 } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Send, Bot, LoaderCircle, SquarePen, History, X } from "lucide-react";
+import { Send, Bot, LoaderCircle, SquarePen, History } from "lucide-react";
 import { ChatMessage } from "../ChatMessage/ChatMessage";
 import { ThreadHistorySidebar } from "../ThreadHistorySidebar/ThreadHistorySidebar";
 import type { SubAgent, TodoItem, ToolCall } from "../../types/types";
@@ -122,10 +122,11 @@ export const ChatInterface = React.memo<ChatInterfaceProps>(
     2. For each AI message, add the AI message, and any tool calls to the messageMap
     3. For each tool message, find the corresponding tool call in the messageMap and update the status and output
     */
-      const messageMap = new Map<string, any>();
+      type Aggregated = { message: Message; toolCalls: ToolCall[]; toolArtifacts?: Artifact[] };
+      const messageMap = new Map<string, Aggregated>();
       messages.forEach((message: Message) => {
         if (message.type === "ai") {
-          const toolCallsInMessage: any[] = [];
+          const toolCallsInMessage: Array<Record<string, unknown>> = [];
           if (
             message.additional_kwargs?.tool_calls &&
             Array.isArray(message.additional_kwargs.tool_calls)
@@ -134,38 +135,37 @@ export const ChatInterface = React.memo<ChatInterfaceProps>(
           } else if (message.tool_calls && Array.isArray(message.tool_calls)) {
             toolCallsInMessage.push(
               ...message.tool_calls.filter(
-                (toolCall: any) => toolCall.name !== "",
+                (toolCall: Record<string, unknown>) => (toolCall as { name?: string }).name !== "",
               ),
             );
           } else if (Array.isArray(message.content)) {
             const toolUseBlocks = message.content.filter(
-              (block: any) => block.type === "tool_use",
+              (block: unknown) => (block as { type?: string })?.type === "tool_use",
             );
             toolCallsInMessage.push(...toolUseBlocks);
           }
-          const toolCallsWithStatus = toolCallsInMessage.map(
-            (toolCall: any) => {
-              const name =
-                toolCall.function?.name ||
-                toolCall.name ||
-                toolCall.type ||
-                "unknown";
-              const args =
-                toolCall.function?.arguments ||
-                toolCall.args ||
-                toolCall.input ||
-                {};
-              return {
-                id: toolCall.id || `tool-${Math.random()}`,
-                name,
-                args,
-                status: "pending" as const,
-              } as ToolCall;
-            },
-          );
+          const toolCallsWithStatus = toolCallsInMessage.map((toolCall) => {
+            const anyTC = toolCall as {
+              id?: string;
+              function?: { name?: string; arguments?: unknown };
+              name?: string;
+              type?: string;
+              args?: unknown;
+              input?: unknown;
+            };
+            const name = anyTC.function?.name || anyTC.name || anyTC.type || "unknown";
+            const args = anyTC.function?.arguments || anyTC.args || anyTC.input || {};
+            return {
+              id: anyTC.id || `tool-${Math.random()}`,
+              name,
+              args,
+              status: "pending" as const,
+            } as ToolCall;
+          });
           messageMap.set(message.id!, {
             message,
             toolCalls: toolCallsWithStatus,
+            toolArtifacts: [],
           });
         } else if (message.type === "tool") {
           const toolCallId = message.tool_call_id;
@@ -174,7 +174,7 @@ export const ChatInterface = React.memo<ChatInterfaceProps>(
           }
           for (const [, data] of messageMap.entries()) {
             const toolCallIndex = data.toolCalls.findIndex(
-              (tc: any) => tc.id === toolCallId,
+              (tc) => tc.id === toolCallId,
             );
             if (toolCallIndex === -1) {
               continue;
@@ -185,12 +185,18 @@ export const ChatInterface = React.memo<ChatInterfaceProps>(
               // TODO: Make this nicer
               result: extractStringFromMessageContent(message),
             };
+            // Collect artifacts from this tool message to display under AI reply
+            const arts = extractArtifactsFromMessage(message);
+            if (arts.length) {
+              data.toolArtifacts = [...(data.toolArtifacts ?? []), ...arts];
+            }
             break;
           }
         } else if (message.type === "human") {
           messageMap.set(message.id!, {
             message,
             toolCalls: [],
+            toolArtifacts: [],
           });
         }
       });
@@ -246,7 +252,7 @@ export const ChatInterface = React.memo<ChatInterfaceProps>(
               </div>
             )}
             <div className={styles.messagesList}>
-              {processedMessages.map((data) => (
+        {processedMessages.map((data) => (
                 <ChatMessage
                   key={data.message.id}
                   message={data.message}
@@ -254,6 +260,7 @@ export const ChatInterface = React.memo<ChatInterfaceProps>(
                   showAvatar={data.showAvatar}
                   onSelectSubAgent={onSelectSubAgent}
                   selectedSubAgent={selectedSubAgent}
+          toolArtifacts={data.toolArtifacts}
                   onArtifactExpand={onArtifactExpand}
                 />
               ))}

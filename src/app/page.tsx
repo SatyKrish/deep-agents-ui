@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useCallback, useEffect } from "react";
+import React, { useState, useCallback, useEffect, Suspense } from "react";
 import { useQueryState } from "nuqs";
 import { ChatInterface } from "./components/ChatInterface/ChatInterface";
 import { TasksFilesSidebar } from "./components/TasksFilesSidebar/TasksFilesSidebar";
@@ -10,11 +10,11 @@ import { createClient } from "@/lib/client";
 import { useAuthContext } from "@/providers/Auth";
 import type { SubAgent, FileItem, TodoItem } from "./types/types";
 import type { Artifact } from "@/lib/artifacts";
-import { extractArtifactsFromMessage } from "@/lib/artifacts";
+import { artifactId } from "@/lib/artifacts";
 import { ArtifactDrawer } from "@/components/ArtifactDrawer";
 import styles from "./page.module.scss";
 
-export default function HomePage() {
+function HomePageInner() {
   const { session } = useAuthContext();
   const [threadId, setThreadId] = useQueryState("threadId");
   const [selectedSubAgent, setSelectedSubAgent] = useState<SubAgent | null>(
@@ -79,7 +79,7 @@ export default function HomePage() {
     // Scan current messages via the stream from ChatInterface? We don't have messages here.
     // As a minimal approach, reopen drawer when selectedArtifact already matches the id.
     // The actual selection will be updated when user expands from a card; we also sync URL below.
-    if (selectedArtifact && (selectedArtifact as unknown as { id?: string }).id === id) {
+  if (selectedArtifact && artifactId(selectedArtifact) === id) {
       // ensure drawer remains open
       setSelectedArtifact(selectedArtifact);
     }
@@ -88,8 +88,8 @@ export default function HomePage() {
   // Sync URL on open/close
   useEffect(() => {
     const url = new URL(window.location.href);
-    const currentId = (selectedArtifact as unknown as { id?: string })?.id;
-    if (selectedArtifact && currentId) {
+  const currentId = selectedArtifact ? artifactId(selectedArtifact) : null;
+  if (selectedArtifact && currentId) {
       url.searchParams.set("artifact", currentId);
       window.history.replaceState({}, "", url);
     } else {
@@ -140,5 +140,13 @@ export default function HomePage() {
         />
       )}
     </div>
+  );
+}
+
+export default function HomePage() {
+  return (
+    <Suspense fallback={null}>
+      <HomePageInner />
+    </Suspense>
   );
 }

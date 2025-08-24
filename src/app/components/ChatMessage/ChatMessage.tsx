@@ -19,10 +19,11 @@ interface ChatMessageProps {
   onSelectSubAgent: (subAgent: SubAgent) => void;
   selectedSubAgent: SubAgent | null;
   onArtifactExpand?: (a: Artifact) => void;
+  toolArtifacts?: Artifact[];
 }
 
 export const ChatMessage = React.memo<ChatMessageProps>(
-  ({ message, toolCalls, showAvatar, onSelectSubAgent, selectedSubAgent, onArtifactExpand }) => {
+  ({ message, toolCalls, showAvatar, onSelectSubAgent, selectedSubAgent, onArtifactExpand, toolArtifacts }) => {
     const isUser = message.type === "human";
     const messageContent = extractStringFromMessageContent(message);
     const hasContent = messageContent && messageContent.trim() !== "";
@@ -30,19 +31,29 @@ export const ChatMessage = React.memo<ChatMessageProps>(
     const subAgents = useMemo(() => {
       return toolCalls
         .filter((toolCall: ToolCall) => {
+          const argsRec = ((): Record<string, unknown> => {
+            const a = toolCall.args;
+            if (a && typeof a === "object" && !Array.isArray(a)) return a as Record<string, unknown>;
+            return {};
+          })();
           return (
             toolCall.name === "task" &&
-            toolCall.args["subagent_type"] &&
-            toolCall.args["subagent_type"] !== "" &&
-            toolCall.args["subagent_type"] !== null
+            argsRec["subagent_type"] &&
+            argsRec["subagent_type"] !== "" &&
+            argsRec["subagent_type"] !== null
           );
         })
         .map((toolCall: ToolCall) => {
+          const argsRec = ((): Record<string, unknown> => {
+            const a = toolCall.args;
+            if (a && typeof a === "object" && !Array.isArray(a)) return a as Record<string, unknown>;
+            return {};
+          })();
           return {
             id: toolCall.id,
             name: toolCall.name,
-            subAgentName: toolCall.args["subagent_type"],
-            input: toolCall.args["description"],
+            subAgentName: String(argsRec["subagent_type"] ?? ""),
+            input: argsRec["description"],
             output: toolCall.result,
             status: toolCall.status,
           };
@@ -65,12 +76,14 @@ export const ChatMessage = React.memo<ChatMessageProps>(
           )!,
         );
       }
-    }, [selectedSubAgent, onSelectSubAgent, subAgentsString]);
+  }, [selectedSubAgent, onSelectSubAgent, subAgentsString, subAgents]);
 
     const artifacts = useMemo(() => {
       if (isUser) return [] as Artifact[];
-      return extractArtifactsFromMessage(message);
-    }, [isUser, message]);
+      const fromMessage = extractArtifactsFromMessage(message);
+      const fromTools = Array.isArray(toolArtifacts) ? toolArtifacts : [];
+      return [...fromMessage, ...fromTools];
+    }, [isUser, message, toolArtifacts]);
 
     return (
       <div

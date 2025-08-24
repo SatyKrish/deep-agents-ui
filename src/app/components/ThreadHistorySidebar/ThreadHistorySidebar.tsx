@@ -35,7 +35,13 @@ export const ThreadHistorySidebar = React.memo<ThreadHistorySidebarProps>(
           sortBy: "created_at",
           sortOrder: "desc",
         });
-        const threadList: Thread[] = response.map((thread: any) => {
+        type RemoteThread = {
+          thread_id: string;
+          created_at: string;
+          updated_at?: string;
+          values?: unknown;
+        };
+        const threadList: Thread[] = (response as RemoteThread[]).map((thread) => {
           let displayContent = `Thread ${thread.thread_id.slice(0, 8)}`;
           try {
             if (
@@ -43,9 +49,12 @@ export const ThreadHistorySidebar = React.memo<ThreadHistorySidebarProps>(
               typeof thread.values === "object" &&
               "messages" in thread.values
             ) {
-              const messages = (thread.values as any).messages;
+              const messages = (thread.values as { messages?: unknown[] }).messages;
               if (Array.isArray(messages) && messages.length > 0) {
-                displayContent = extractStringFromMessageContent(messages[0]);
+                const m0 = messages[0];
+                if (m0 && typeof m0 === "object") {
+                  displayContent = extractStringFromMessageContent(m0 as unknown as import("@langchain/langgraph-sdk").Message);
+                }
               }
             }
           } catch (error) {

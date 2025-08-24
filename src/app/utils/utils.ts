@@ -5,8 +5,12 @@ export function extractStringFromMessageContent(message: Message): string {
     ? message.content
     : Array.isArray(message.content)
       ? message.content
-          .filter((c: any) => c.type === "text" || typeof c === "string")
-          .map((c: any) => (typeof c === "string" ? c : c.text || ""))
+          .filter((c: string | { type?: string; text?: string }) =>
+            typeof c === "string" ? true : c.type === "text",
+          )
+          .map((c: string | { type?: string; text?: string }) =>
+            typeof c === "string" ? c : c.text || "",
+          )
           .join("")
       : "";
 }

@@ -77,7 +77,7 @@ const SubAgentPanelComponent = ({ subAgent, onClose }: SubAgentPanelProps) => {
               />
             </div>
           </div>
-          {subAgent.output && (
+          {typeof subAgent.output !== "undefined" && (
             <div className={styles.section}>
               <h4 className={styles.sectionTitle}>Output</h4>
               <div className={styles.sectionContent}>

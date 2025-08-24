@@ -34,7 +34,7 @@ export function useChat(
 
   const handleUpdateEvent = useCallback(
     (data: { [node: string]: Partial<StateType> }) => {
-      Object.entries(data).forEach(([_, nodeData]) => {
+      Object.entries(data).forEach(([, nodeData]) => {
         if (nodeData?.todos) {
           onTodosUpdate(nodeData.todos);
         }

@@ -36,7 +36,7 @@ export const SubAgentIndicator = React.memo<SubAgentIndicatorProps>(
             {getStatusIcon()}
             <span className={styles.name}>{subAgent.subAgentName}</span>
           </div>
-          <p className={styles.description}>{subAgent.input}</p>
+          <p className={styles.description}>{String(subAgent.input ?? "")}</p>
         </div>
       </button>
     );
